@@ -71,12 +71,32 @@ function showResults(rawPrefixes) {
 }
 function phoneHtml(value){ if(!value)return ''; return `<div class="info"><div class="label">Телефоны</div>${phoneParts(value).map(phone=>`<div class="phone-row"><div class="value">${escapeHtml(phone)}</div><button class="copy" data-phone="${escapeHtml(phone)}">⧉</button></div>`).join('')}</div>`; }
 function renderNotFound(number){app.innerHTML=`<section class="screen"><div class="header"><button class="icon-button" id="back">‹</button><h2>Результат поиска</h2><button class="icon-button" id="new">📷</button></div><div class="empty"><h2>Автомобиль не найден</h2><p>Номер ${escapeHtml(number||'')} отсутствует в базе</p></div><button class="text-button action" id="manual">Ввести номер вручную</button></section>`; $('#back').onclick=renderHome; $('#new').onclick=openCamera; $('#manual').onclick=renderManual;}
+function cameraErrorMessage(error) {
+  if (!window.isSecureContext) return 'Камера доступна только по HTTPS. Откройте ссылку, начинающуюся с https://.';
+  if (!navigator.mediaDevices?.getUserMedia) return 'Этот браузер не предоставляет доступ к камере. Откройте приложение в Safari или Chrome.';
+  if (error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError') return 'Доступ к камере запрещен. Разрешите камеру для этого сайта в настройках браузера и нажмите «Повторить». ';
+  if (error?.name === 'NotFoundError') return 'Камера не найдена на устройстве.';
+  if (error?.name === 'NotReadableError') return 'Камера занята другим приложением. Закройте его и нажмите «Повторить». ';
+  return `Не удалось открыть камеру${error?.name ? ` (${error.name})` : ''}. Проверьте разрешение камеры.`;
+}
 function openCamera(){
-  app.innerHTML=`<section class="camera"><button class="icon-button" id="close">×</button><div class="camera-hint">Поместите номер в рамку</div><video id="video" autoplay playsinline></video><div class="camera-controls"><button id="torch">◉ Фонарик</button><button class="capture" id="capture">●</button><button id="manualCamera">Вручную</button></div></section>`;
+  app.innerHTML=`<section class="camera"><button class="icon-button" id="close">×</button><div class="camera-hint">Поместите номер в рамку</div><div id="camera-error" class="camera-error" hidden></div><video id="video" autoplay playsinline></video><div class="camera-controls"><button id="torch">◉ Фонарик</button><button class="capture" id="capture">●</button><button id="manualCamera">Вручную</button></div></section>`;
   $('#close').onclick=closeCamera; $('#manualCamera').onclick=()=>{closeCamera();renderManual();};
-  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(stream=>{currentStream=stream; $('#video').srcObject=stream;}).catch(()=>{renderHome('Камера недоступна. Используйте ручной ввод.');});
-  $('#torch').onclick=()=>{const track=currentStream?.getVideoTracks()[0]; if(!track)return; const cap=track.getCapabilities?.(); if(cap?.torch){track.applyConstraints({advanced:[{torch:!track.__torch}]}).then(()=>track.__torch=!track.__torch);} else alert('Фонарик недоступен в этом браузере.');};
+  const showError = error => {
+    const box=$('#camera-error');
+    box.hidden=false;
+    box.innerHTML=`${escapeHtml(cameraErrorMessage(error))}<br><button id="retry-camera">Повторить</button>`;
+    $('#retry-camera').onclick=()=>requestCamera();
+  };
+  const requestCamera = () => {
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { showError(); return; }
+    navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
+      .then(stream=>{currentStream=stream; $('#video').srcObject=stream; $('#camera-error').hidden=true;})
+      .catch(showError);
+  };
+  $('#torch').onclick=()=>{const track=currentStream?.getVideoTracks()[0]; if(!track)return; const cap=track.getCapabilities?.(); if(cap?.torch){track.applyConstraints({advanced:[{torch:!track.__torch}]}).then(()=>track.__torch=!track.__torch);} else showError({name:'TorchUnavailable'});};
   $('#capture').onclick=capturePhoto;
+  requestCamera();
 }
 function closeCamera(){currentStream?.getTracks().forEach(t=>t.stop()); currentStream=null;}
 async function capturePhoto(){
