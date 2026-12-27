@@ -29,6 +29,7 @@ function rowToRecord(row) {
   return { apartment:values[0], cars:values[1], plateCell, phones:values[3], owner:values[4], plates:plateCell.split(/[\s,;]+/).map(normalizePlate).filter(Boolean) };
 }
 function renderHome(message='') {
+  if (typeof message !== 'string') message = '';
   app.innerHTML = `<section class="screen"><h1>АвтоПоиск</h1>
     <div class="card status"><strong>${records.length ? 'База подключена' : 'База данных не подключена'}</strong>
       <small>${dbName || 'Выберите Excel-файл для поиска'}</small>${records.length?`<small>Записей: ${records.length}</small>`:''}</div>
@@ -37,7 +38,7 @@ function renderHome(message='') {
     <button class="secondary action" id="manual">⌨ <span>Ввести номер вручную</span></button>
     <div class="spacer"></div>
     <button class="text-button action" id="choose">📁 <span>${records.length?'Обновить БД':'Подключить БД'}</span></button></section>`;
-  $('#photo').onclick=()=>records.length?openCamera():renderManual();
+  $('#photo').onclick=()=>records.length?openCamera():chooseFile();
   $('#manual').onclick=renderManual; $('#choose').onclick=chooseFile;
 }
 function $(selector){return document.querySelector(selector);}
