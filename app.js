@@ -3,6 +3,7 @@ const DB_KEY = 'avtopoisk-xlsx';
 let records = [];
 let dbName = '';
 let currentStream = null;
+const DB_STORAGE_KEY = 'avtopoisk-local-db-v1';
 
 const latinToCyr = {A:'А',B:'В',E:'Е',K:'К',M:'М',H:'Н',O:'О',P:'Р',C:'С',T:'Т',Y:'У',X:'Х'};
 function normalizePlate(value='') {
@@ -17,6 +18,30 @@ function prefixesFromText(text) {
 function phoneParts(value='') {
   return value.split(/\s+(?=(?:\+?7|8)\d)|[,;\n]+/).map(x=>x.trim()).filter(Boolean);
 }
+function repairPrefixCandidates(text) {
+  const compact = normalizePlate(text);
+  const result = new Set();
+  const letterMap = {'0':'О','8':'В','6':'С','4':'А'};
+  const digitMap = {'О':'0','В':'8','З':'3','Е':'3','С':'5','Т':'7','А':'4','I':'1','L':'1'};
+  for (let i=0; i <= compact.length - 4; i++) {
+    const raw = compact.slice(i, i + 4).split('');
+    const first = /[АВЕКМНОРСТУХ]/.test(raw[0]) ? raw[0] : letterMap[raw[0]];
+    if (!first) continue;
+    const digits = raw.slice(1).map(ch => /\d/.test(ch) ? ch : digitMap[ch]);
+    if (digits.every(Boolean)) result.add(first + digits.join(''));
+  }
+  return [...result];
+}
+function saveLocalDb() {
+  try { localStorage.setItem(DB_STORAGE_KEY, JSON.stringify({dbName, records})); } catch (_) {}
+}
+function loadLocalDb() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DB_STORAGE_KEY) || 'null');
+    if (saved?.records?.length) { dbName = saved.dbName || 'Сохраненная база'; records = saved.records; }
+  } catch (_) {}
+}
+
 function findByPrefixes(prefixes) {
   const wanted = prefixes.map(normalizePlate).map(x=>x.slice(0,4)).filter(x=>x.length===4);
   return records.filter(r=>r.plates.some(p=>wanted.some(x=>p.startsWith(x))))
@@ -45,7 +70,7 @@ function $(selector){return document.querySelector(selector);}
 async function chooseFile() {
   const input=document.createElement('input'); input.type='file'; input.accept='.xlsx,.xls'; input.onchange=async()=>{
     const file=input.files[0]; if(!file)return;
-    try { const data=await file.arrayBuffer(); const wb=XLSX.read(data,{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; records=XLSX.utils.sheet_to_json(ws,{header:1,defval:''}).map(rowToRecord).filter(r=>Object.values(r).some(Boolean)); dbName=file.name; renderHome(); }
+    try { const data=await file.arrayBuffer(); const wb=XLSX.read(data,{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; records=XLSX.utils.sheet_to_json(ws,{header:1,defval:''}).map(rowToRecord).filter(r=>Object.values(r).some(Boolean)); dbName=file.name; saveLocalDb(); renderHome(); }
     catch(e){renderHome('Не удалось прочитать Excel-файл.');}
   }; input.click();
 }
@@ -100,12 +125,35 @@ function openCamera(){
   requestCamera();
 }
 function closeCamera(){currentStream?.getTracks().forEach(t=>t.stop()); currentStream=null;}
+function makeOcrCanvases(source) {
+  const attempts = [source];
+  const enhanced = document.createElement('canvas'); enhanced.width=source.width; enhanced.height=source.height;
+  const ec=enhanced.getContext('2d'); ec.filter='grayscale(1) contrast(1.7)'; ec.drawImage(source,0,0);
+  attempts.push(enhanced);
+  const crop=document.createElement('canvas');
+  const sx=Math.floor(source.width*.08), sy=Math.floor(source.height*.22), sw=Math.floor(source.width*.84), sh=Math.floor(source.height*.56);
+  crop.width=sw*2; crop.height=sh*2; crop.getContext('2d').drawImage(source,sx,sy,sw,sh,0,0,crop.width,crop.height);
+  attempts.push(crop);
+  return attempts;
+}
 async function capturePhoto(){
   const video=$('#video'); const canvas=document.createElement('canvas'); canvas.width=video.videoWidth; canvas.height=video.videoHeight; canvas.getContext('2d').drawImage(video,0,0);
-  const overlay=document.createElement('div'); overlay.className='processing'; overlay.innerHTML='<div class="processing-box"><div class="spinner"></div>Распознаю и ищу в базе…<br><small>Пожалуйста, подождите</small></div>'; document.body.append(overlay); $('#capture').disabled=true;
-  try { const result=await Tesseract.recognize(canvas,'eng+rus',{logger:()=>{}}); const prefixes=prefixesFromText(result.data.text); closeCamera(); overlay.remove(); if(prefixes.length) showResults(prefixes); else renderNotFound('номер не распознан'); }
-  catch(e){overlay.remove(); alert('Не удалось распознать номер. Попробуйте еще раз.'); $('#capture').disabled=false;}
+  const overlay=document.createElement('div'); overlay.className='processing'; overlay.innerHTML='<div class="processing-box"><div class="spinner"></div>Распознаю и ищу в базе…<br><small>Проверяю несколько вариантов изображения</small></div>'; document.body.append(overlay); $('#capture').disabled=true;
+  try {
+    const texts=[];
+    for (const image of makeOcrCanvases(canvas)) {
+      const result=await Tesseract.recognize(image,'eng',{logger:()=>{}});
+      texts.push(result.data.text || '');
+    }
+    const exactPrefixes=[...new Set(texts.flatMap(prefixesFromText))];
+    const repairedPrefixes=[...new Set(texts.flatMap(repairPrefixCandidates))];
+    let prefixes=exactPrefixes;
+    if (!prefixes.length || !findByPrefixes(prefixes).length) prefixes=[...new Set([...exactPrefixes,...repairedPrefixes])];
+    closeCamera(); overlay.remove();
+    if(prefixes.length) showResults(prefixes); else renderNotFound('номер не распознан');
+  } catch(e){ overlay.remove(); alert(`Не удалось распознать номер${e?.message ? `: ${e.message}` : ''}. Попробуйте еще раз.`); $('#capture').disabled=false; }
 }
 document.addEventListener('click',e=>{const btn=e.target.closest('[data-phone]'); if(btn){navigator.clipboard?.writeText(btn.dataset.phone); btn.textContent='✓'; setTimeout(()=>btn.textContent='⧉',900);}});
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+loadLocalDb();
 renderHome();
