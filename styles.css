@@ -48,3 +48,39 @@ input { width:100%; padding:15px 16px; border:1px solid #aaa; border-radius:13px
 
 .camera-error { margin: 8px 0; padding: 12px; border-radius: 12px; background: #351919; color: #ffd2d2; text-align: center; font-size: 15px; line-height: 1.4; }
 .camera-error button { margin-top: 8px; min-height: 42px; background: #dc2626; color: white; }
+.db-badge{font-size:13px;color:#287a45;background:#e9f6ed;border-radius:12px;padding:8px 12px;margin:6px 0 12px;text-align:center}.db-badge.muted{color:#777;background:#f0f0f0}
+body,:root{background:#f5f6fa;color:#192338}
+.safe-area{--top:calc(22px + env(safe-area-inset-top));--bottom:calc(16px + env(safe-area-inset-bottom));padding:var(--top) max(16px,env(safe-area-inset-right)) var(--bottom) max(16px,env(safe-area-inset-left))}
+.screen{min-height:calc(100dvh - var(--top) - var(--bottom));gap:12px}
+.brand,.splash{display:flex;align-items:center;gap:12px}
+.brand{margin:8px 0 16px}
+.brand img,.splash img{border-radius:24%}
+h1{font-size:29px;margin:0}
+.splash{min-height:75dvh;flex-direction:column;justify-content:center}
+.status{margin:0;padding:20px;overflow-wrap:anywhere}
+.status strong,.status small{font-size:16px}
+.status button{padding:4px 0;min-height:44px;margin-bottom:-8px}
+.status small,.hint,.empty p,#network{color:#576378}
+.notice:empty{display:none}
+.primary{background:#cc2032}
+.secondary{background:white;border-color:#e0e3eb;color:#192338}
+.action{font-size:16px;line-height:1.35;padding:14px 10px}
+button:active{transform:scale(.98)}
+details{font-size:15px;line-height:1.55;padding:0 16px;background:white;border-radius:16px}
+summary{padding:14px 0;color:#243451;font-weight:600;cursor:pointer}
+#network{text-align:center;padding:6px 0}
+.db-badge{overflow-wrap:anywhere;margin:0}
+.camera{padding:var(--top) max(12px,env(safe-area-inset-left)) var(--bottom);display:grid;grid-template-columns:1fr 46px;grid-template-rows:auto auto 1fr auto;align-items:center;overflow:auto}
+.camera .icon-button{color:white;font-size:32px}
+.camera-hint,.view,.camera-controls,.camera-error{grid-column:1/-1}
+.camera-error:not([hidden])~.view{display:none}
+.view{position:relative;height:100%;min-height:100px;overflow:hidden;border-radius:18px}
+.view video{position:absolute;inset:0;height:100%;object-fit:contain}
+.view:after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(82%,60vh);aspect-ratio:4.6;border:2px solid white;border-radius:10px;box-shadow:0 0 0 100vmax #0004}
+.camera-controls{display:grid;grid-template-columns:1fr 72px 1fr;gap:8px}
+.camera-controls button{padding:4px;font-size:14px}
+.processing-box{color:white}
+.processing-box p{font-size:15px}
+.header h2{font-size:21px}
+.result-card .plate{font-size:25px}
+@media(max-height:500px){.camera-hint{display:none}.camera{grid-template-rows:auto 1fr auto;padding-top:6px;padding-bottom:6px}.camera-controls{padding:4px 0}}
